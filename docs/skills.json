@@ -4,7 +4,8 @@
   "skills": [
     {
       "id": "safe-github-publishing",
-      "references": []
+      "references": [],
+      "blurb": "Checks every push for secrets and junk, avoids the Windows line-ending CI trap, and keeps your public activity honest."
     },
     {
       "id": "indie-dev-field-notes",
@@ -30,13 +31,15 @@
         "working-agreements.md",
         "machine.md",
         "links.md"
-      ]
+      ],
+      "blurb": "Measured rules for game feel, pixel art, shaders, 3D, audio, video, landing pages and portals, plus about 170 rated tools."
     },
     {
       "id": "web-game-portal",
       "repo": "Exizal/web-game-portal-guide",
       "path": "skills/web-game-portal",
-      "references": []
+      "references": [],
+      "blurb": "Gets an HTML5 game ready for Poki, CrazyGames, GameDistribution, Yandex and itch.io, with a release checker."
     }
   ]
 }
