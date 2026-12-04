@@ -351,7 +351,7 @@
     const refs = feat ? feat.docs.length - 1 : 0;
     main.innerHTML =
       '<div class="wrap"><section class="hero" aria-labelledby="h1"><div class="hero-text">' +
-      '<h1 id="h1" tabindex="-1">Tell Claude “make it juicier.” Get numbers back.</h1>' +
+      '<h1 id="h1" tabindex="-1">Tell Claude “do it, make no mistakes.” Get results back.</h1>' +
       '<p class="lede">Claude Code skills for indie game developers. ' +
       (feat ? refs + ' reference files of field notes and ' + total + ' rated links' : 'Field notes and rated links') + '; Claude opens only the file your task needs.</p>' +
       '<p class="origin">Written while building browser games, mods and code-made videos with AI agents, October to December 2026, including two portal rejections we learned from.</p>' +
