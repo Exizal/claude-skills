@@ -23,7 +23,7 @@ Check the licence before you use anything. This is practical guidance from one t
 - **NVIDIA Open Model License** (Kimodo) and MotionBricks weights: commercial use allowed; NVIDIA claims no rights to outputs. Read the full text before shipping.
 - **Hi3D 1.0:** commercial use allowed but needs "Powered by Hi3D 1.0" shown, and a separate licence past 200k monthly players or $1M monthly revenue.
 - **NVIDIA SimReady:** no licence stated.
-- **Quaternius Bestiary:** commercial use, no credit, no resale or redistribution as assets. Quaternius main packs: CC0.
+- **Quaternius** (CHANGED 2026-12-05): the Quaternius Asset License v1.0 now covers the packs (commercial use, no credit, no resale or redistribution as assets, even modified). Not CC0 any more; older downloads may be. Record the licence version per pack.
 - **Unity Personal:** free under $200k revenue and funding in the last 12 months.
 - **GSAP:** free "standard no-charge" licence, commercial use allowed, not allowed in a no-code animation tool that competes with Webflow. Not open source.
 - **Remotion:** free for individuals, non-profits and for-profits of up to 3 employees; paid above that.
@@ -38,6 +38,27 @@ Check the licence before you use anything. This is practical guidance from one t
 - **Permission first:** if you want private files from an original author, get their permission and record who and when. One mod port exported its assets with the mod's own reader class after the author agreed; never crack encryption. Keep such exports private.
 - **A style or asset library that was "free" can still need a login.** Agents do not log in for you.
 
-## 3. Licence questions to park for the human
+## 3. Traps found on 2026-12-05: the code licence is not the whole story
+Read the weights, data and asset licences separately from the code licence.
+
+| Thing | Code | The catch |
+|---|---|---|
+| lumina-sfx | MIT | Its sound library is free in commercial games, but may not be redistributed as a pack, sample library, dataset or **agent skill**. Ship sounds inside games only. |
+| CrisperWhisper 2.0 | Apache-2.0 repo | Weights are non-commercial research only (a paid product needs a licence from the maker). Same for Coqui XTTS-v2 and WhisperX's fr/de/es/it aligners. |
+| Supertonic TTS | - | OpenRAIL-M weights: no impersonation without consent, no deception, must disclose AI. |
+| NVIDIA cuDNN / CUDA DLLs | - | NVIDIA's EULA; the user must accept it, never an agent. Do not redistribute them in a repo. |
+| unslop | CC BY 4.0 | Adaptations need the credit line "unslop by Damir Sokolovsky @heydamir". |
+| lemo-opuscar | mixed, code MIT | Docs are CC BY-NC: learn from them, write your own text. |
+| vork | "Preview License" | Source-available, not open source: free now (even commercially), but no selling, relicensing or hosting it as a service, and later versions may cost money. |
+| Tailscale free plan | - | Personal use only. RustDesk is AGPL-3.0. |
+| taste-skill | MIT | Bundled photographs carry their own credits and licences. |
+| glsl-studies | MIT | Keep THIRD_PARTY_NOTICES for adapted snippets (Hoskins, Quilez, Narkowicz, Jimenez). |
+| frostwind | MIT | Its music is CC BY 4.0 (credit); one track is a paid file not in the repo. |
+| Paid generators (Tripo, fal, Seedream, Myrlin) | - | Output terms come from the service and the plan; some marketplaces reject AI-made assets. The owner signs up and pays, never the agent. |
+
+- Voice and dubbing: clone only your own or consented voices, and label AI voices and dubs visibly (the EU AI Act asks for disclosure of synthetic media).
+- Installers that fetch prebuilt binaries (`powershell -ExecutionPolicy Bypass`, `curl | sh`, `npx pkg@latest`) run someone else's code: read the script, check pinned hashes, never run as admin, and get the owner's OK first.
+
+## 4. Licence questions to park for the human
 When you cannot decide (a scan pack's rights, scene trees with no recorded source, a model licence with revenue caps), log the question in a "licence questions" file and continue with something else.
 
