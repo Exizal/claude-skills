@@ -1,0 +1,33 @@
+{
+  "repo": "Exizal/claude-skills",
+  "branch": "main",
+  "skills": [
+    {
+      "id": "safe-github-publishing",
+      "references": []
+    },
+    {
+      "id": "indie-dev-field-notes",
+      "references": [
+        "principles-and-workflow.md",
+        "ai-agents-and-tools.md",
+        "engines-and-platforms.md",
+        "art-and-assets.md",
+        "systems.md",
+        "web-games-and-portals.md",
+        "video-and-motion.md",
+        "licences.md",
+        "publishing-and-open-source.md",
+        "working-agreements.md",
+        "machine.md",
+        "links.md"
+      ]
+    },
+    {
+      "id": "web-game-portal",
+      "repo": "Exizal/web-game-portal-guide",
+      "path": "skills/web-game-portal",
+      "references": []
+    }
+  ]
+}
