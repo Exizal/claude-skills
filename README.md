@@ -6,6 +6,7 @@ Small, practical [Claude Code skills](https://docs.claude.com/en/docs/claude-cod
 |---|---|
 | [safe-github-publishing](skills/safe-github-publishing/SKILL.md) | Publishes projects on GitHub without leaking secrets or junk. It checks every push, avoids the Windows line-ending CI trap, contributes politely to other projects, and keeps your activity honest. It also includes the Claude for Open Source criteria. |
 | [web-game-portal](https://github.com/Exizal/web-game-portal-guide/tree/main/skills/web-game-portal) | Prepares HTML5 games for Poki, CrazyGames, GameDistribution, Yandex and itch.io. It lives in the [web game portal guide](https://github.com/Exizal/web-game-portal-guide). |
+| [indie-dev-field-notes](skills/indie-dev-field-notes/SKILL.md) | Gives Claude field notes for building games, mods and tools with AI agents: QA gates, agent tiering and usage limits, art-direction and portal lessons, licence rules, a quiet-machine routine, and a table of evaluated tools with licences and verdicts. A short router points to one reference file per topic. |
 
 ## How to use a skill
 
