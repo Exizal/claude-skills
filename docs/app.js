@@ -109,7 +109,7 @@
           anchor: (id) => '#/skill/' + s.id + '/' + d.key + '?h=' + id,
           link: resolveLink(s, d.file, d.key),
         });
-        d.ok = true; d.html = r.html; d.headings = r.headings; d.tables = r.tables;
+        d.ok = true; d.html = r.html; d.headings = r.headings; d.tables = r.tables; d.body = fm.body;
         const h1 = r.headings.find((h) => h.level === 1);
         if (d.key !== 'skill' && h1) d.label = h1.text;
       } catch (e) { d.ok = false; }
@@ -206,43 +206,168 @@
   }
   const loadingHtml = '<div class="wrap" style="padding:60px var(--gutter)"><p>Loading skills from the repository…</p></div>';
 
-  function filePanel(s) {
-    const lines = [];
-    const m = s.docs[0];
-    if (s.ok) {
-      lines.push('<span class="dim">---</span>');
-      lines.push('<span class="k">name:</span> ' + esc(s.title));
-      lines.push('<span class="k">description:</span> <span class="desc">' + esc(s.description) + '</span>');
-      lines.push('<span class="dim">---</span>');
-      m.headings.filter((h) => h.level <= 2).slice(0, 4).forEach((h) => lines.push('<span class="dim">' + '#'.repeat(h.level) + '</span> ' + esc(h.text)));
-    } else {
-      lines.push('<span class="dim">Skill file not loaded.</span>');
+  /* ---------- router demo: runs the real SKILL.md router table over the real reference files ---------- */
+  const STOP = new Set('the a an my i to of in on and or for is it its can how make with this that from at by be are do does not into our your you me we some when what why get got very too so as'.split(' '));
+  const stem = (w) => (w.length > 5 && w.endsWith('ing') ? w.slice(0, -3) : w.length > 4 && w.endsWith('es') ? w.slice(0, -2) : w.length > 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w.length > 4 && w.endsWith('ed') ? w.slice(0, -2) : w);
+  const words = (t) => (t || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1 && !STOP.has(w)).map(stem);
+  const EXAMPLES = [
+    'My sprite animation jitters between frames',
+    'Shader shows black rings on some GPUs',
+    'Make the hit feel heavier',
+    'Subtitles go by too fast to read',
+    'Can I put Quaternius models in a public repo?',
+    'The landing page looks AI-made',
+    'Run a voice model on a 4 GB GPU',
+  ];
+
+  function routerIndex(s) {
+    if (s.rindex) return s.rindex;
+    const top = s.docs[0];
+    const table = top.ok && top.tables.find((t) => t.headers.some((h) => /read it when/i.test(plain(h))));
+    if (!table) return null;
+    const files = table.rows.map((r) => {
+      const file = plain(r[0]).replace(/`/g, '').trim();
+      const d = s.docs.find((x) => x.file === 'references/' + file);
+      if (!d || !d.ok) return null;
+      // Split the file into rule-sized lines, each tagged with the heading it sits under.
+      const lines = [];
+      let hi = -1, fence = false;
+      d.body.split('\n').forEach((ln) => {
+        if (/^\s*```/.test(ln)) { fence = !fence; return; }
+        if (fence) return;
+        if (/^#{1,6}\s/.test(ln)) { hi++; return; }
+        const t = ln.replace(/^\s*(?:[-*]|\d+\.)\s+/, '').trim();
+        const h = d.headings[hi];
+        if (!h || h.level < 2 || t.length < 40 || /^\|?\s*-{3}/.test(t) || /^\|\s*(Check|Tier|Old|Need|Thing|File|Link)\s*\|/.test(t)) return;   // skip intros and table headers
+        const codes = [];                                   // keep * and _ inside code spans
+        const kept = t.replace(/`([^`]*)`/g, (m, c) => { codes.push(c); return '\u0001' + (codes.length - 1) + '\u0001'; });
+        const txt = plain(kept.replace(/\|/g, ' · ').replace(/^\s*·\s*|\s*·\s*$/g, '')).replace(/\u0001(\d+)\u0001/g, (m, i) => codes[+i]);
+        lines.push({ txt, w: new Set(words(txt)), h: d.headings[hi] || null });
+      });
+      const all = new Set(); lines.forEach((l) => l.w.forEach((w) => all.add(w)));
+      return { file, d, when: plain(r[1]), whenW: new Set(words(r[1] + ' ' + file.replace(/\.md$/, ''))), headW: new Set(words(d.headings.map((h) => h.text).join(' '))), all, lines };
+    }).filter(Boolean);
+    const df = new Map();
+    files.forEach((f) => f.all.forEach((w) => df.set(w, (df.get(w) || 0) + 1)));
+    s.rindex = { files, df, n: files.length };
+    return s.rindex;
+  }
+
+  function runRouter(s, q) {
+    const ix = routerIndex(s);
+    if (!ix) return null;
+    const terms = [...new Set(words(q))];
+    if (!terms.length) return { terms, ranked: [] };
+    const idf = (w) => Math.log(1 + ix.n / (ix.df.get(w) || 0.5));
+    const ranked = ix.files.map((f) => {
+      let score = 0;
+      terms.forEach((w) => {
+        if (f.whenW.has(w)) score += 3 * idf(w);
+        if (f.headW.has(w)) score += 1.5 * idf(w);
+        if (f.all.has(w)) score += idf(w);
+      });
+      return { f, score };
+    }).filter((x) => x.score > 0).sort((a, b) => b.score - a.score);
+    const best = ranked[0];
+    let rules = [];
+    if (best) {
+      const L = best.f.lines, ldf = (w) => L.filter((l) => l.w.has(w)).length;
+      const lidf = new Map(terms.map((w) => [w, Math.log(1 + L.length / (ldf(w) || 1))]));   // words rare inside this file count most
+      rules = L.map((l) => {
+        let sc = 0; terms.forEach((w) => { if (l.w.has(w)) sc += lidf.get(w) * idf(w); });
+        if (sc && /\d/.test(l.txt)) sc += 0.6;             // numbers beat adjectives
+        if (sc && l.txt.length > 420) sc *= 0.8;          // prefer a rule over a paragraph
+        return { l, sc };
+      }).filter((x) => x.sc > 0).sort((a, b) => b.sc - a.sc).slice(0, 3);
     }
-    return '<figure class="file" aria-label="Example SKILL.md"><div class="file-bar"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 1h7l3 3v11H3z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><span>' + esc(s.path) + '/SKILL.md</span></div><pre><code>' +
-      lines.map((l, i) => '<span class="ln" style="--i:' + i + '">' + l + '</span>').join('') + '<span class="ln" style="--i:' + lines.length + '"><span class="caret"></span></span></code></pre></figure>';
+    return { terms, ranked, rules };
+  }
+
+  function hilite(text, terms) {
+    let h = esc(text.length > 340 ? text.slice(0, 337) + '…' : text);
+    terms.filter((t) => t.length > 2).forEach((t) => {
+      h = h.replace(new RegExp('\\b(' + t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[a-z]*)', 'gi'), '<mark>$1</mark>');
+    });
+    return h;
+  }
+
+  function routerResult(s, q) {
+    const r = runRouter(s, q);
+    if (!r) return '<p class="r-note">The router table did not load. <a href="' + esc(ghTree(s)) + '" target="_blank" rel="noopener noreferrer">Read the skill on GitHub</a>.</p>';
+    if (!r.ranked.length) return '<p class="r-note">No reference file matches those words. Try naming the thing: sprite, shader, subtitle, licence, portal.</p>';
+    const b = r.ranked[0], f = b.f;
+    const href = '#/skill/' + s.id + '/' + f.d.key;
+    const alt = r.ranked.slice(1, 3).map((x) => '<a href="#/skill/' + s.id + '/' + x.f.d.key + '">' + esc(x.f.file) + '</a>').join(', ');
+    return '<div class="r-out">' +
+      '<p class="r-step">Claude opens</p><p class="r-file"><a href="' + href + '">references/' + esc(f.file) + '</a></p>' +
+      '<p class="r-why">The router row says: read it when you ' + hilite(f.when, r.terms) + '</p>' +
+      (r.rules.length ? '<p class="r-step">and finds rules like</p><ol class="r-rules">' + r.rules.map((x) =>
+        '<li><p>' + hilite(x.l.txt, r.terms) + '</p>' + (x.l.h ? '<a class="r-src" href="' + href + '?h=' + esc(x.l.h.id) + '">' + esc(x.l.h.text) + '</a>' : '') + '</li>').join('') + '</ol>' : '') +
+      (alt ? '<p class="r-alt">Also close: ' + alt + '</p>' : '') + '</div>';
+  }
+
+  function routerPanel(s) {
+    return '<section class="router" aria-labelledby="rt"><div class="r-bar"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 1h7l3 3v11H3z" fill="none" stroke="currentColor" stroke-width="1.3"/></svg><span>' + esc(s.path) + '/SKILL.md, router</span></div>' +
+      '<div class="r-body"><h2 id="rt">Try the router</h2>' +
+      '<form class="r-form" id="rform"><label for="rq">Describe a task the way you would tell Claude</label>' +
+      '<div class="r-row"><input id="rq" type="text" autocomplete="off" value="' + esc(EXAMPLES[0]) + '"><button type="submit" class="btn">Route it</button></div></form>' +
+      '<div class="r-ex" role="group" aria-label="Example tasks">' + EXAMPLES.slice(1).map((e) => '<button type="button" class="chip" data-ex="' + esc(e) + '">' + esc(e) + '</button>').join('') + '</div>' +
+      '<div id="rres" aria-live="polite">' + routerResult(s, EXAMPLES[0]) + '</div>' +
+      '<p class="r-note">This page runs the skill\'s own router table and searches its ' + (s.docs.length - 1) + ' reference files by keyword. Claude matches by meaning, so it does better than this.</p></div></section>';
+  }
+
+  // "Adjectives in, numbers out": each line is quoted from a reference file.
+  const NUMBERS = [
+    ['Make the hit feel juicier', 'Medium hit: trauma 0.30-0.50, hit-stop 0.04-0.06 s, 6-12 particles and a flash. Shake = trauma squared, decaying in real time.', 'prototyping-and-game-feel', 'Game feel numbers'],
+    ['The pixel art looks noisy', 'Measured at native size: stray pixels at most 2%, specks at most 7%, flat clusters at least 25%. Values are FLAT if the luminance range is under 90/255.', 'pixel-art-and-sprites', 'Measured QA gates for a pixel PNG'],
+    ['The trailer is too quiet', '-14 LUFS integrated, true peak at most -1 dBTP, voice about 10 dB above music, bass checked in mono.', 'audio-and-voice', 'Mix and loudness numbers'],
+    ['The subtitles go by too fast', 'Hold each line at least max(1.8 s, spoken length + 0.6 s); title cards at least 4 s.', 'audio-and-voice', 'Voice, narration and subtitles'],
+    ['The shader is slow', 'Remove large local arrays first (2.01x in the measured case). Keep a speed-up only if output is bit-exact or PSNR is at least 65 dB.', 'shaders-and-vfx', 'Performance rules (keep only measured wins)'],
+    ['The page looks AI-made', '4 px grid, one accent on a few percent of the screen, weights 400-500, no violet gradients, one easing curve, animate only transform and opacity.', 'web-design', 'What "slop" is'],
+  ];
+  function numbersSection(s) {
+    const fl = s && s.docs.length > 1;
+    return '<section class="nums" aria-labelledby="nm"><div class="section-head"><h2 id="nm">Vague requests, measurable answers</h2>' +
+      '<p>Every brief and check in the field notes carries a number you can test.</p></div><ul class="pairs">' +
+      NUMBERS.map(([say, rule, file, head]) => {
+        const d = fl && s.docs.find((x) => x.key === file);
+        const hd = d && d.ok && d.headings.find((h) => plain(h.text).replace(/^\d+(\.\d+)*\.?\s+/, '').startsWith(head));
+        const href = '#/skill/' + (s ? s.id : '') + '/' + file + (hd ? '?h=' + hd.id : '');
+        return '<li><p class="say">' + esc(say) + '</p><p class="rule">' + esc(rule) + '</p><a class="r-src" href="' + href + '">' + esc(file) + '.md</a></li>';
+      }).join('') + '</ul></section>';
   }
 
   function renderHome() {
     setNav('home');
     document.title = 'Claude Skills by Exizal';
-    const feat = S.skills.find((s) => s.ok) || S.skills[0];
+    const feat = S.skills.find((s) => s.id === 'indie-dev-field-notes' && s.ok) || S.skills.find((s) => s.ok);
     const total = S.links.length;
+    const fresh = S.links.filter((r) => /^Added 2026-12-05/.test(r.section)).length;
+    const refs = feat ? feat.docs.length - 1 : 0;
     main.innerHTML =
-      '<div class="wrap"><section class="hero" aria-labelledby="h1"><div>' +
-      '<h1 id="h1" tabindex="-1">Skills teach Claude Code how you like to work.</h1>' +
-      '<p class="lede">A skill is a folder with a SKILL.md file. Claude reads its short description and opens the full instructions only when your task matches.</p>' +
-      '<div class="install" id="install"><div class="install-head"><h2>Install</h2>' +
+      '<div class="wrap"><section class="hero" aria-labelledby="h1"><div class="hero-text">' +
+      '<h1 id="h1" tabindex="-1">Claude Code skills for indie game developers</h1>' +
+      '<p class="lede">Field notes from real game, mod and video projects, plus a close study of the agent tools people share. ' +
+      (feat ? refs + ' reference files and ' + total + ' rated links' : 'Reference files and rated links') + ', read only when your task needs them.</p>' +
+      '<div class="install" id="install"><div class="install-head"><h2>Install all three</h2>' +
       '<div class="seg" role="radiogroup" aria-label="Your system">' +
       '<button type="button" role="radio" data-os="unix" aria-checked="' + (S.os === 'unix') + '">macOS / Linux</button>' +
       '<button type="button" role="radio" data-os="win" aria-checked="' + (S.os === 'win') + '">Windows</button></div></div>' +
-      '<p>Copy the skill folders into your personal skills folder, then start a new Claude Code session.</p>' +
-      '<div class="cmd"><pre><code id="cmd"></code></pre><button type="button" class="btn" id="copycmd">Copy</button></div></div>' +
-      '</div>' + (feat ? filePanel(feat) : '') + '</section>' +
-      '<section aria-labelledby="gal"><div class="section-head"><h2 id="gal">Skills in this collection</h2><p>' + S.skills.length + ' skills. Open one to read it, or copy its install command.</p></div>' +
+      '<div class="cmd"><pre><code id="cmd"></code></pre><button type="button" class="btn" id="copycmd">Copy</button></div>' +
+      '<p>Then start a new Claude Code session. Claude reads each skill\'s short description and opens the rest only when a task matches.</p></div>' +
+      '</div>' + (feat ? routerPanel(feat) : '') + '</section>' +
+      numbersSection(feat) +
+      '<section aria-labelledby="gal"><div class="section-head"><h2 id="gal">Skills in this collection</h2><p>' + S.skills.length + ' skills, plain Markdown, MIT licensed.</p></div>' +
       '<div class="grid">' + S.skills.map(card).join('') + '</div></section>' +
       '<section class="band" aria-labelledby="bx"><div><h2 id="bx">Link explorer</h2><p>' +
-      (total ? total + ' links pulled from the tables in these skills, with verdicts, licenses and when to use each one.' : 'Every link table in the skills, in one searchable list.') +
-      '</p></div><a class="btn" href="#/links">Open the link explorer</a></section></div>';
+      (total ? total + ' tools, libraries and asset sources with licence, cost and a verdict' + (fresh ? ', ' + fresh + ' of them read in depth on 5 December 2026' : '') + '.' : 'Every link table in the skills, in one searchable list.') +
+      '</p></div><a class="btn" href="#/links">Search the links</a></section></div>';
+    if (feat && $('#rform')) {
+      const out = $('#rres'), inp = $('#rq');
+      const go = (q) => { out.innerHTML = routerResult(feat, q); out.firstElementChild && out.firstElementChild.classList.add('fresh'); };
+      $('#rform').addEventListener('submit', (e) => { e.preventDefault(); go(inp.value); });
+      main.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => { inp.value = b.dataset.ex; go(b.dataset.ex); }));
+    }
     const cmd = $('#cmd');
     const showCmd = () => { cmd.textContent = installAll(S.os); };
     showCmd();
